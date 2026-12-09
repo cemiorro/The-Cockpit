@@ -1,0 +1,19 @@
+{
+  "name": "the-cockpit",
+  "version": "1.0.0",
+  "description": "The Cockpit — rooster brawl party game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
