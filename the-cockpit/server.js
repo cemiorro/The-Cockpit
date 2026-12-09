@@ -23,13 +23,17 @@ const MOVES = {
   peck:  { bit: 1,  code: 1, cd: 0.45, wind: 0.09, anim: 0.25, range: 1.7, dmg: 8,  kb: 7, zone: 'front', kind: 'peck', cost: 0 },
   wingL: { bit: 2,  code: 2, cd: 0.55, wind: 0.12, anim: 0.35, range: 1.9, dmg: 7,  kb: 9, zone: 'left',  kind: 'wing', cost: 8 },
   wingR: { bit: 4,  code: 3, cd: 0.55, wind: 0.12, anim: 0.35, range: 1.9, dmg: 7,  kb: 9, zone: 'right', kind: 'wing', cost: 8 },
+  // WING button tap: wide sweep across the front and both sides, shoves roosters sideways
+  sweep: { bit: 64, code: 2, cd: 0.55, wind: 0.12, anim: 0.4, range: 2.1, dmg: 9, kb: 10, zone: 'sweep', kind: 'wing', cost: 6 },
   kickL: { bit: 8,  code: 4, cd: 0.7,  wind: 0.15, anim: 0.35, range: 1.45, dmg: 11, kb: 10, zone: 'frontL', kind: 'kick', cost: 15 },
   kickR: { bit: 16, code: 5, cd: 0.7,  wind: 0.15, anim: 0.35, range: 1.45, dmg: 11, kb: 10, zone: 'frontR', kind: 'kick', cost: 15 },
 };
 const AUTO_WING = 64, AUTO_KICK = 128; // one button each: side picked toward the nearest rooster
 const DASH = { bit: 32, code: 6, cd: 1.4, time: 0.26, speed: 10, hop: 3, dmg: 13, kb: 10, cost: 35 }; // ~2.6 units of lunge
 // defence: hold BLOCK (256) to guard; pressing it right as a hit lands = parry. DODGE (512) = quick sidestep with i-frames
-const BLOCK_BIT = 256, DODGE_BIT = 512, SPECIAL_BIT = 1024, SPIN_BIT = 2048;
+const BLOCK_BIT = 256, DODGE_BIT = 512, SPECIAL_BIT = 1024, SPIN_BIT = 2048, GUST_BIT = 4096;
+// WING button hold: wind gust — big push in a cone in front, tiny damage, blows away specials' projectiles
+const GUST = { code: 10, cd: 1.6, wind: 0.18, anim: 0.5, range: 4.5, dmg: 4, kb: 16, cost: 25 };
 // spin attack: hold PECK
 const SPIN = { code: 8, cd: 1.0, wind: 0.12, anim: 0.45, range: 1.9, dmg: 9, kb: 8, cost: 20, dizzy: 0.9 }; // you're dizzy for a bit after spinning
 const PECK_LUNGE = 4.5;
@@ -219,6 +223,7 @@ function botThink(room, r, dt) {
   if (b.dodge) { b.dodge = 0; r.inp = { mx: -wz, mz: wx, b: DODGE_BIT }; return; }
   if (r.en >= EN_MAX && d < 4 && Math.random() < 0.05) { r.inp = { mx: wx, mz: wz, b: SPECIAL_BIT }; return; }
   if (d < 1.6 && Math.random() < 0.02) { r.inp = { mx: 0, mz: 0, b: SPIN_BIT }; return; }
+  if (d < 3.5 && Math.random() < 0.008) { r.inp = { mx: wx, mz: wz, b: GUST_BIT }; return; }
   // piñata mode: go hit the piñata or grab candy when nobody is close
   if (room.mode === 'pinata' && d > 2.5) {
     let gx = null, gz = null, gd = 1e9;
@@ -377,7 +382,6 @@ function step(room, dt) {
       let near = null, nd = 1e9;
       for (const o of rs) if (o !== r && o.alive) { const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < nd) { nd = d; near = o; } }
       const left = near ? (near.x - r.x) * Math.sin(r.face) + (near.z - r.z) * -Math.cos(r.face) >= 0 : true;
-      if (pressed & AUTO_WING) pressed |= left ? MOVES.wingL.bit : MOVES.wingR.bit;
       if (pressed & AUTO_KICK) pressed |= left ? MOVES.kickL.bit : MOVES.kickR.bit;
     }
     // parry window opens on a fresh block press
@@ -395,7 +399,10 @@ function step(room, dt) {
     if (pressed & SPIN_BIT && !(r.cds.spin > 0) && r.stun <= 0 && r.actT <= 0 && !r.blocking && r.stam >= SPIN.cost) {
       r.cds.spin = SPIN.cd; r.stam -= SPIN.cost; r.stamDelay = 0.6; r.act = SPIN.code; r.actT = SPIN.anim; r.wind = SPIN.wind; r.pending = { ...SPIN, spin: true }; pressed = 0;
     }
-    pressed &= ~(SPECIAL_BIT | SPIN_BIT);
+    if (pressed & GUST_BIT && !(r.cds.gust > 0) && r.stun <= 0 && r.actT <= 0 && !r.blocking && r.stam >= GUST.cost) {
+      r.cds.gust = GUST.cd; r.stam -= GUST.cost; r.stamDelay = 0.6; r.act = GUST.code; r.actT = GUST.anim; r.wind = GUST.wind; r.pending = { ...GUST, gust: true }; pressed = 0;
+    }
+    pressed &= ~(SPECIAL_BIT | SPIN_BIT | GUST_BIT);
     if (pressed && r.stun <= 0 && r.actT <= 0 && !r.blocking && r.dodgeT <= 0) {
       if (pressed & DASH.bit && !(r.cds.dash > 0) && r.stam >= DASH.cost) {
         r.stam -= DASH.cost; r.stamDelay = 0.6;
@@ -417,14 +424,32 @@ function step(room, dt) {
       if (r.wind <= 0) {
         const mv = r.pending; r.pending = null;
         if (mv.spin) { areaHit(room, r, mv.range, () => mv.dmg, mv.kb, 'spin'); r.dizzyWait = mv.anim - mv.wind; r.dizzyT = mv.dizzy; }
+        else if (mv.gust) {
+          const fx = Math.cos(r.face), fz = Math.sin(r.face), lx = Math.sin(r.face), lz = -Math.cos(r.face);
+          const inCone = (dx, dz) => { const fwd = dx * fx + dz * fz, side = dx * lx + dz * lz; return fwd > 0 && Math.abs(side) < fwd * 0.9 + 0.6; };
+          for (const o of rs) {
+            if (o === r || !o.alive) continue;
+            const dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz);
+            if (d < mv.range && inCone(dx, dz)) hurt(room, o, mv.dmg, r.x, r.z, mv.kb * (1 - d / mv.range * 0.4), r, 'gust');
+          }
+          for (let i = room.proj.length - 1; i >= 0; i--) { // blow away incoming fireballs / feathers
+            const pj = room.proj[i]; if (pj.owner === r.pid || pj.delayed) continue;
+            const dx = pj.x - r.x, dz = pj.z - r.z;
+            if (Math.hypot(dx, dz) < mv.range && inCone(dx, dz)) { room.proj.splice(i, 1); room.events.push({ k: 'pend', id: pj.id, boom: 0, x: pj.x, z: pj.z, kind: pj.kind }); }
+          }
+          const P = room.pinata; if (P && P.alive && Math.hypot(P.x - r.x, P.z - r.z) < mv.range && inCone(P.x - r.x, P.z - r.z)) { P.vx += fx * 8; P.vz += fz * 8; }
+          room.events.push({ k: 'gust', v: r.pid, x: r.x, z: r.z, f: +r.face.toFixed(2) });
+        }
         else {
+        if (mv.zone === 'sweep') r.act = Math.random() < 0.5 ? 2 : 3; // swing one wing or the other
         const fx = Math.cos(r.face), fz = Math.sin(r.face), lx = Math.sin(r.face), lz = -Math.cos(r.face);
         for (const o of rs) {
           if (o === r || !o.alive) continue;
           const dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz);
           if (d > mv.range || Math.abs(o.y - r.y) > 1.2) continue;
           const fwd = dx * fx + dz * fz, side = dx * lx + dz * lz; // side > 0 = rooster's left
-          const inZone = mv.zone === 'front' ? fwd > 0 && Math.abs(side) < fwd * 1.3 + 0.2
+          const inZone = mv.zone === 'sweep' ? fwd > -0.5
+            : mv.zone === 'front' ? fwd > 0 && Math.abs(side) < fwd * 1.3 + 0.2
             : mv.zone === 'left' ? side > 0.1 && fwd > -0.9
             : mv.zone === 'right' ? side < -0.1 && fwd > -0.9
             : mv.zone === 'frontL' ? fwd > 0 && side > -0.45
@@ -434,6 +459,7 @@ function step(room, dt) {
           let kx = dx / (d || 1), kz = dz / (d || 1);
           if (mv.zone === 'left') { kx = lx * 0.8 + kx * 0.4; kz = lz * 0.8 + kz * 0.4; }
           if (mv.zone === 'right') { kx = -lx * 0.8 + kx * 0.4; kz = -lz * 0.8 + kz * 0.4; }
+          if (mv.zone === 'sweep') { const sg = side >= 0 ? 1 : -1; kx = lx * sg * 0.8 + kx * 0.5; kz = lz * sg * 0.8 + kz * 0.5; }
           hurt(room, o, mv.dmg, o.x - kx, o.z - kz, mv.kb, r, mv.kind);
         }
         if (pinataInReach(room, r, mv.range, (dx, dz) => dx * fx + dz * fz > -0.3)) hitPinata(room, r, mv.dmg, mv.kb, r.x, r.z);
@@ -646,7 +672,7 @@ wss.on('connection', (ws) => {
     const isHost = room.host === me.pid;
     switch (m.t) {
       case 'in':
-        me.input = { mx: +m.mx || 0, mz: +m.mz || 0, b: (m.b | 0) & 4095 };
+        me.input = { mx: +m.mx || 0, mz: +m.mz || 0, b: (m.b | 0) & 8191 };
         break;
       case 'throw': { // spectators toss $1 at the pit = a $1 bet on the rooster they back
         if (room.phase !== 'fight' || room.introT > 0) break;
