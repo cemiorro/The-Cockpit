@@ -31,7 +31,7 @@ const DASH = { bit: 32, code: 6, cd: 1.4, time: 0.26, speed: 10, hop: 3, dmg: 13
 // defence: hold BLOCK (256) to guard; pressing it right as a hit lands = parry. DODGE (512) = quick sidestep with i-frames
 const BLOCK_BIT = 256, DODGE_BIT = 512, SPECIAL_BIT = 1024, SPIN_BIT = 2048;
 // spin attack: hold PECK
-const SPIN = { code: 8, cd: 1.0, wind: 0.12, anim: 0.45, range: 1.9, dmg: 9, kb: 8, cost: 20 };
+const SPIN = { code: 8, cd: 1.0, wind: 0.12, anim: 0.45, range: 1.9, dmg: 9, kb: 8, cost: 20, dizzy: 0.9 }; // you're dizzy for a bit after spinning
 const PECK_LUNGE = 4.5;
 // special meter: fills mostly from getting hit (comeback mechanic), a little from landing hits
 const EN_MAX = 100, EN_FROM_HIT = 1.35, EN_FROM_DEAL = 0.35;
@@ -346,6 +346,9 @@ function step(room, dt) {
     const inp = r.inp;
     for (const k in r.cds) r.cds[k] -= dt;
     r.stun -= dt; r.actT -= dt; if (r.actT <= 0) r.act = 0; r.lungeT -= dt; r.slipCd -= dt;
+    // dizzy after a spin: wobbly, slow, can't attack or block until it wears off
+    if (r.dizzyWait > 0) r.dizzyWait -= dt;
+    else if (r.dizzyT > 0) { r.dizzyT -= dt; r.stun = Math.max(r.stun, 0.05); }
     r.parryT -= dt; r.iframes -= dt; r.dodgeT -= dt;
     const held = inp.b | 0;
     r.blocking = !!(held & BLOCK_BIT) && r.stun <= 0 && r.actT <= 0 && r.dashT <= 0 && r.dodgeT <= 0 && r.stam > 0;
@@ -413,7 +416,7 @@ function step(room, dt) {
       r.wind -= dt;
       if (r.wind <= 0) {
         const mv = r.pending; r.pending = null;
-        if (mv.spin) { areaHit(room, r, mv.range, () => mv.dmg, mv.kb, 'spin'); }
+        if (mv.spin) { areaHit(room, r, mv.range, () => mv.dmg, mv.kb, 'spin'); r.dizzyWait = mv.anim - mv.wind; r.dizzyT = mv.dizzy; }
         else {
         const fx = Math.cos(r.face), fz = Math.sin(r.face), lx = Math.sin(r.face), lz = -Math.cos(r.face);
         for (const o of rs) {
@@ -593,7 +596,7 @@ function snapshot(room) {
     cd: room.candies.map(c => [c.id, c.x, c.z, c.c]), pp: room.poops.map(p => [+p.x.toFixed(2), +p.z.toFixed(2)]), rt: room.phase === 'results' || room.phase === 'final' ? Math.ceil(room.resultsTimer) : 0,
     r: room.roosters.map(r => [r.pid, +r.x.toFixed(2), +r.y.toFixed(2), +r.z.toFixed(2), +r.face.toFixed(2), r.hp,
       r.alive ? 1 : 0, r.act, !r.onGround || r.dashT > 0 ? 1 : 0, r.stun > 0 ? 1 : 0,
-      Math.round(r.stam), (r.blocking ? 1 : 0) | (r.dodgeT > 0 ? 2 : 0) | (r.specT > 0 ? 4 : 0), r.score, Math.round(r.en), r.special]),
+      Math.round(r.stam), (r.blocking ? 1 : 0) | (r.dodgeT > 0 ? 2 : 0) | (r.specT > 0 ? 4 : 0) | (r.dizzyT > 0 && !(r.dizzyWait > 0) ? 8 : 0), r.score, Math.round(r.en), r.special]),
     b: { pool: room.pool, jp: room.jackpot, st: Object.fromEntries(room.stakes) },
     w: Object.fromEntries([...room.players.values()].filter(p => !p.bot).map(p => [p.pid, p.cash])),
     ev,
