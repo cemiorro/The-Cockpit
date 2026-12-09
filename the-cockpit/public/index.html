@@ -174,7 +174,6 @@
       <button class="btn alt" id="joinBtn" style="margin-top:0">Join</button>
     </div>
   </div>
-  <div class="tag muted" style="color:var(--cream)">Drag to move (flick to dodge) · 🐓 Peck (hold to spin) · 🪶 Wing slash (swipe to pick a side) · ⭐ Special charges when you get hit · 🦶 Tap kick, hold for claw dash · 🛡️ Hold block, time it to parry</div>
 </div>
 
 <!-- LOBBY -->
@@ -232,7 +231,7 @@
   <div id="stamWrap"><div id="stamBar"></div><span>STAMINA</span></div>
   <div id="pad">
     <div class="abtn" id="bBlock"><b>🛡️</b><small>BLOCK</small><i>hold</i></div>
-    <div class="abtn" id="bWing"><b>🪶</b><small>WING</small><i>swipe ⇆</i></div>
+    <div class="abtn" id="bWing"><b>🪶</b><small>WING</small><i>hold: gust</i></div>
     <div class="abtn" id="bKick"><b>🦶</b><small>KICK</small><i>hold: dash</i></div>
     <div class="abtn" id="bPeck"><b>🐓</b><small>PECK</small><i>hold: spin</i></div>
     <div class="abtn" id="bSpec"><b>⭐</b></div>
@@ -1027,6 +1026,8 @@ function fx(e) {
   else if (e.k === 'heat') { if (e.v === pid) { vibrate(15); dmgNum('#d35400', 0.9); } }
   else if (e.k === 'parry') { burst(e.x, e.y, e.z, 0, 8, 3, 0.6, 'star'); popText('🛡️ PARRY', e.x, e.y, e.z, '#1fa5a0', 1.4); sfx.parry(); cheer = 1; if (e.v === pid || e.a === pid) vibrate([20, 20, 60]); }
   else if (e.k === 'guardbreak') { popText('💥 GUARD BROKEN', e.x, e.y, e.z, '#a3201b', 1.5); sfx.spur(); shake = 0.25; }
+  else if (e.k === 'gust' && e.f != null) { windStreaks(e.x, e.z, e.f); sfx.whoosh(); sfx.whoosh(); }
+  else if (e.k === 'gust') { dmgNum('#7ec8ff', 1.0); burst(e.x, e.y, e.z, col, 4, 3, 0.6); }
   else if (e.k === 'spin') { burst(e.x, e.y, e.z, col, 6, 4, 0.8); dmgNum('#d35400', 1.25); sfx.peck(); cheer = Math.min(1, cheer + 0.35); if (e.v === pid) vibrate(35); }
   else if (e.k === 'spec') { burst(e.x, e.y, e.z, col, 10, 5, 1); dmgNum('#8e44ad', 1.6); sfx.spur(); cheer = 1; shake = 0.3; if (e.v === pid) vibrate([60, 30, 60]); }
   else if (e.k === 'special') { const info = SPECIAL_INFO[e.s] || SPECIAL_INFO.tornado; const R2 = roosters.get(e.v); if (R2) popText(info.icon + ' ' + info.name.toUpperCase() + '!', R2.g.position.x, R2.g.position.y + 2.2, R2.g.position.z, '#8e44ad', 2.2); sfx.special(); shake = 0.2; cheer = 1; }
@@ -1075,6 +1076,16 @@ function endProj(e) {
   if (e.boom) { burst(e.x, 0.8, e.z, e.kind === 'fire' ? 0xff7a1a : e.kind === 'chancla' ? 0x2a6fd6 : 0xffffff, 16, 6, 1); if (e.kind !== 'feather') { sfx.boom(); shake = 0.35; } }
 }
 const rings = [];
+// wind gust: streaks blowing out in a cone
+function windStreaks(x, z, f) {
+  for (let i = 0; i < 18; i++) {
+    const a = f + (Math.random() - 0.5) * 1.1, sp = 9 + Math.random() * 5;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+    m.position.set(x + Math.cos(a) * 0.6, 0.4 + Math.random() * 1.4, z + Math.sin(a) * 0.6); m.rotation.y = -a;
+    m.userData = { v: new THREE.Vector3(Math.cos(a) * sp, 0, Math.sin(a) * sp), life: 0.45, max: 0.45, text: true };
+    scene.add(m); parts.push(m);
+  }
+}
 function shockRing(x, z) {
   const r = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.2, 40), new THREE.MeshBasicMaterial({ color: 0xfff36b, transparent: true, side: THREE.DoubleSide }));
   r.rotation.x = -Math.PI / 2; r.position.set(x, 0.1, z); r.userData.t = 0; scene.add(r); rings.push(r);
@@ -1144,7 +1155,7 @@ function syncPoop(m) {
 
 // ================= input =================
 const input = { mx: 0, mz: 0, b: 0 };
-const BIT = { peck: 1, wingL: 2, wingR: 4, kickL: 8, kickR: 16, dash: 32, wing: 64, kick: 128, block: 256, dodge: 512, special: 1024, spin: 2048 };
+const BIT = { peck: 1, wingL: 2, wingR: 4, kickL: 8, kickR: 16, dash: 32, wing: 64, kick: 128, block: 256, dodge: 512, special: 1024, spin: 2048, gust: 4096 };
 let pulseBits = 0;
 function pulse(bit) { pulseBits |= bit; sendInput(); setTimeout(() => { pulseBits &= ~bit; sendInput(); }, 110); }
 let stickCenterT = 0, lastDodge = 0;
@@ -1191,20 +1202,15 @@ let btnBits = 0, keyBits = 0;
   const el = $('bSpec');
   el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pulse(BIT.special); el.classList.remove('ready'); });
 }
-// WING: tap = slash toward the nearest rooster; swipe left/right on it = slash toward that side of the screen
+// WING: tap = wide sweep, hold = wind gust
 {
-  const el = $('bWing'); let ax = 0, used = false, aid = null;
-  el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); aid = e.pointerId; ax = e.clientX; used = false; el.classList.add('down'); });
-  el.addEventListener('pointermove', e => {
-    if (e.pointerId !== aid || used) return;
-    const dx = e.clientX - ax; if (Math.abs(dx) < 24) return;
-    used = true;
-    // which side of MY rooster is that screen direction? left side vector = (sin f, -cos f)
-    const mine = lastSnap && lastSnap.r.find(r => r[0] === pid), f = mine ? mine[4] : 0;
-    pulse(Math.sign(dx) * Math.sin(f) > 0 ? BIT.wingL : BIT.wingR);
+  const el = $('bWing'); let timer = null, used = false, kid = null;
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); kid = e.pointerId; used = false; el.classList.add('down');
+    timer = setTimeout(() => { used = true; pulse(BIT.gust); }, 260);
   });
-  const up = e => { if (e.pointerId !== aid) return; aid = null; el.classList.remove('down'); if (!used) pulse(BIT.wing); };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { aid = null; el.classList.remove('down'); });
+  const up = e => { if (e.pointerId !== kid) return; kid = null; clearTimeout(timer); el.classList.remove('down'); if (!used) pulse(BIT.wing); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { kid = null; clearTimeout(timer); el.classList.remove('down'); });
 }
 // KICK: tap = kick (leg toward the nearest rooster), hold = claw dash
 {
@@ -1226,7 +1232,7 @@ function kb() {
   // J peck · Q/E wing left/right · K kick · Space dash · L block · Shift dodge
   keyBits = (keys.KeyJ ? BIT.peck : 0) | (keys.KeyK ? BIT.kick : 0) | (keys.Space ? BIT.dash : 0) | (keys.KeyL ? BIT.block : 0)
     | (keys.KeyQ ? BIT.wingL : 0) | (keys.KeyE ? BIT.wingR : 0) | (keys.ShiftLeft || keys.ShiftRight ? BIT.dodge : 0)
-    | (keys.KeyF ? BIT.special : 0) | (keys.KeyR ? BIT.spin : 0);
+    | (keys.KeyF ? BIT.special : 0) | (keys.KeyR ? BIT.spin : 0) | (keys.KeyG ? BIT.gust : 0) | (keys.KeyU ? BIT.wing : 0);
   sendInput();
 }
 let lastSent = '';
@@ -1525,6 +1531,7 @@ function frame(now) {
       if (R.halo) { R.halo.visible = !!dizzy; R.halo.rotation.y += dt * 6; R.halo.position.y = 2.0 + Math.sin(time * 5) * 0.05; }
       u.tail.rotation.z = Math.sin(time * 3 + z) * 0.05;
       u.body.scale.x = u.body.scale.z = 1;
+      if (act === 10) { const k = Math.sin(time * 26); u.wings[0].rotation.x = -1.2 - k * 0.4; u.wings[1].rotation.x = 1.2 + k * 0.4; u.wings[0].rotation.y = 0.9; u.wings[1].rotation.y = -0.9; u.body.rotation.z = -0.25; }
       // spin attack (act 8) and tornado special: whole body whirls, wings out
       if (act === 8 || tornado) {
         R.whirl = (R.whirl || 0) + dt * (tornado ? 28 : 22); u.body.rotation.y = R.whirl;
