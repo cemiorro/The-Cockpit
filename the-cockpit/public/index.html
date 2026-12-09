@@ -1471,7 +1471,7 @@ function frame(now) {
       const face = lerpAngle(ra[4], rb[4], t);
       const g = R.g, u = g.userData;
       const speed = Math.hypot(x - R.x, z - R.z) / Math.max(dt, 0.001); R.x = x; R.z = z;
-      const alive = rb[6], act = rb[7], air = rb[8], stun = rb[9], peck = act === 1, blk = rb[11] & 1, dodging = rb[11] & 2, tornado = rb[11] & 4;
+      const alive = rb[6], act = rb[7], air = rb[8], stun = rb[9], peck = act === 1, blk = rb[11] & 1, dodging = rb[11] & 2, tornado = rb[11] & 4, dizzy = rb[11] & 8;
       if (!alive) {
         // knocked out: tip over, fade
         R.dead = (R.dead || 0) + dt;
@@ -1511,7 +1511,18 @@ function frame(now) {
       u.body.scale.y = 1 - 0.1 * R.blkT;
       R.spin = dodging ? (R.spin || 0) + dt * 30 : 0; u.body.rotation.x = R.spin % (Math.PI * 2);
       // stun wobble
-      g.rotation.z = stun ? Math.sin(time * 40) * 0.25 : 0;
+      g.rotation.z = dizzy ? Math.sin(time * 6) * 0.22 : stun ? Math.sin(time * 40) * 0.25 : 0;
+      // dizzy: stars and little birds circling the head
+      if (dizzy && !R.halo) {
+        const h = new THREE.Group();
+        for (let i = 0; i < 5; i++) {
+          const m = i % 2 ? new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xffe14d }))
+                          : new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 4), new THREE.MeshBasicMaterial({ color: 0x7ec8ff }));
+          const a = i / 5 * Math.PI * 2; m.position.set(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45); if (!(i % 2)) m.rotation.z = Math.PI / 2; h.add(m);
+        }
+        h.position.set(0.45, 2.0, 0); g.add(h); R.halo = h;
+      }
+      if (R.halo) { R.halo.visible = !!dizzy; R.halo.rotation.y += dt * 6; R.halo.position.y = 2.0 + Math.sin(time * 5) * 0.05; }
       u.tail.rotation.z = Math.sin(time * 3 + z) * 0.05;
       u.body.scale.x = u.body.scale.z = 1;
       // spin attack (act 8) and tornado special: whole body whirls, wings out
