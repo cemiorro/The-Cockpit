@@ -111,11 +111,31 @@
   #bWing { left:0; top:64px; background:#4fc3a1; }
   #bKick { right:0; top:64px; background:#8e7cc3; }
   #bPeck { left:58px; bottom:0; background:var(--gold); }
+  #bSpec { left:70px; top:76px; width:50px !important; height:50px !important; background:radial-gradient(circle,#fff6a8,#e94e77); display:none; z-index:2; font-size:22px;
+    animation: specGlow .6s ease-in-out infinite alternate; box-shadow:0 0 0 3px #fff3dc, 0 0 18px 6px #f2a900; }
+  #bSpec.ready { display:flex; }
+  @keyframes specGlow { from { transform:scale(.92) } to { transform:scale(1.08) } }
+  #enWrap { position:absolute; right:calc(env(safe-area-inset-right) + 12px); bottom:calc(env(safe-area-inset-bottom) + 240px); width:190px; height:12px;
+    border-radius:8px; background:rgba(42,26,18,.75); border:2px solid var(--ink); overflow:hidden; }
+  #enBar { height:100%; width:0; background:linear-gradient(90deg,#8e44ad,#e94e77); transition:width .15s; }
+  #enWrap span { position:absolute; inset:0; font-size:8px; font-weight:900; color:#fff; text-align:center; line-height:8px; letter-spacing:1px; }
+  #enWrap.full #enBar { background:linear-gradient(90deg,#f2a900,#fff36b); }
+  .opt { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .opt label { margin:0; width:96px; flex:none; font-size:11px; }
+  .opt select { flex:1; font:inherit; font-weight:700; font-size:16px; padding:9px 10px; border:3px solid var(--ink); border-radius:10px; background:#fff; color:var(--ink); }
+  .opt .swatch { width:30px; height:30px; border-radius:50%; border:3px solid var(--ink); flex:none; }
   #bKick.charge { background:var(--pink); }
   #stamWrap { position:absolute; right:calc(env(safe-area-inset-right) + 12px); bottom:calc(env(safe-area-inset-bottom) + 222px); width:190px; height:14px;
     border-radius:8px; background:rgba(42,26,18,.75); border:2px solid var(--ink); overflow:hidden; }
   #stamBar { height:100%; width:100%; background:linear-gradient(90deg,#f2a900,#ffd34d); transition:width .1s; }
   #stamWrap span { position:absolute; inset:0; font-size:9px; font-weight:900; color:var(--ink); text-align:center; line-height:10px; letter-spacing:1px; }
+  #emoteBtn { position:fixed; right:calc(env(safe-area-inset-right) + 12px); bottom:calc(env(safe-area-inset-bottom) + 262px); width:48px; height:48px;
+    border-radius:50%; border:3px solid var(--ink); background:var(--cream); font-size:24px; display:none; align-items:center; justify-content:center; box-shadow:0 4px 0 var(--ink); z-index:20; }
+  #emoteBtn.on { display:flex; }
+  #emoteMenu { position:fixed; right:calc(env(safe-area-inset-right) + 70px); bottom:calc(env(safe-area-inset-bottom) + 190px); display:none; flex-direction:column; gap:6px; z-index:21; }
+  #emoteMenu.on { display:flex; }
+  #emoteMenu button { font:inherit; font-weight:900; font-size:14px; padding:9px 12px; border:3px solid var(--ink); border-radius:12px; background:var(--cream); color:var(--ink); text-align:left; box-shadow:0 3px 0 var(--ink); }
+  #leaveBtn { align-self:flex-start; width:auto; margin:0 0 10px; padding:8px 14px; font-size:14px; }
   #rotate { position:fixed; inset:0; display:none; z-index:50; flex-direction:column; align-items:center; justify-content:center; gap:14px;
     background:rgba(42,26,18,.92); color:var(--cream); font-weight:900; font-size:22px; text-align:center; padding:30px; }
   #rotate .ph { font-size:70px; animation: turn 1.6s ease-in-out infinite; }
@@ -154,12 +174,13 @@
       <button class="btn alt" id="joinBtn" style="margin-top:0">Join</button>
     </div>
   </div>
-  <div class="tag muted" style="color:var(--cream)">Drag to move (flick to dodge) · 🐓 Peck · 🪶 Wing slash (swipe to pick a side) · 🦶 Tap kick, hold for claw dash · 🛡️ Hold block, time it to parry</div>
+  <div class="tag muted" style="color:var(--cream)">Drag to move (flick to dodge) · 🐓 Peck (hold to spin) · 🪶 Wing slash (swipe to pick a side) · ⭐ Special charges when you get hit · 🦶 Tap kick, hold for claw dash · 🛡️ Hold block, time it to parry</div>
 </div>
 
 <!-- LOBBY -->
 <div class="screen" id="lobby">
   <div class="picado"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div style="width:100%;max-width:420px"><button class="btn ghost" id="leaveBtn">← Leave to home</button></div>
   <div class="err" id="lobbyErr"></div>
   <div class="card" style="text-align:center">
     <label>Pit code</label>
@@ -182,6 +203,8 @@
     <ul class="plist" id="plist"></ul>
   </div>
   <div class="card" id="hostCard">
+    <label>Game mode</label>
+    <div class="seg" id="modeSeg" style="margin-bottom:12px"><button data-m="last">🏆 Last standing</button><button data-m="pinata">🪅 Piñata Party</button></div>
     <label>Rounds</label>
     <div class="seg" id="roundSeg"></div>
     <div class="row" style="margin-top:4px">
@@ -190,7 +213,7 @@
     </div>
     <button class="btn gold" id="startBtn">¡Pelea! Start</button>
   </div>
-  <div class="card" id="waitCard"><div style="text-align:center;font-weight:900">Waiting for the host to start… 🌵</div></div>
+  <div class="card" id="waitCard"><div style="text-align:center;font-weight:900">Waiting for the host to start… 🌵</div><div class="muted" id="modeInfo" style="text-align:center;margin-top:6px"></div></div>
 </div>
 
 <!-- HUD -->
@@ -205,13 +228,24 @@
 <div id="controls">
   <div id="stickZone"><div id="stick"><div id="knob"></div></div></div>
   <div id="stickHint">◀ DRAG TO MOVE ▶<br><span style="font-size:11px;opacity:.8">flick fast to dodge</span></div>
+  <div id="enWrap"><div id="enBar"></div><span id="enLbl">SPECIAL</span></div>
   <div id="stamWrap"><div id="stamBar"></div><span>STAMINA</span></div>
   <div id="pad">
     <div class="abtn" id="bBlock"><b>🛡️</b><small>BLOCK</small><i>hold</i></div>
     <div class="abtn" id="bWing"><b>🪶</b><small>WING</small><i>swipe ⇆</i></div>
     <div class="abtn" id="bKick"><b>🦶</b><small>KICK</small><i>hold: dash</i></div>
-    <div class="abtn" id="bPeck"><b>🐓</b><small>PECK</small><i>tap</i></div>
+    <div class="abtn" id="bPeck"><b>🐓</b><small>PECK</small><i>hold: spin</i></div>
+    <div class="abtn" id="bSpec"><b>⭐</b></div>
   </div>
+</div>
+<div id="emoteBtn">😎</div>
+<div id="emoteMenu">
+  <button data-e="crow">🐓 Cock-a-doodle-doo</button>
+  <button data-e="dance">💃 Dance</button>
+  <button data-e="flex">💪 Flex</button>
+  <button data-e="laugh">😂 Laugh</button>
+  <button data-e="strut">😤 Strut</button>
+  <button data-e="poop">💩 Take a dump</button>
 </div>
 <div id="rotate"><div class="ph" style="transform:rotate(-90deg)">📱</div>Hold your phone upright<div class="muted" style="color:var(--cream)">The Cockpit is played vertically</div></div>
 <div id="results"><div class="card" id="resCard"></div></div>
@@ -287,13 +321,15 @@ function renderLobby() {
   $('plist').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => send({ t: 'kick', pid: b.dataset.kick }));
   $('hostCard').style.display = isHost ? 'block' : 'none';
   $('waitCard').style.display = isHost ? 'none' : 'block';
+  document.querySelectorAll('#modeSeg button').forEach(b => { b.classList.toggle('on', b.dataset.m === L.mode); b.onclick = () => send({ t: 'gmode', mode: b.dataset.m }); });
+  $('modeInfo').textContent = L.mode === 'pinata' ? '🪅 Piñata Party: 90 seconds, break the piñata, grab candy, most stars wins' : '🏆 Last rooster standing wins';
   $('roundSeg').innerHTML = [1, 3, 5, 7, 10].map(n => `<button class="${L.rounds === n ? 'on' : ''}" data-r="${n}">${n}</button>`).join('');
   $('roundSeg').querySelectorAll('button').forEach(b => b.onclick = () => send({ t: 'rounds', n: +b.dataset.r }));
   $('startBtn').disabled = fighters < 2;
   $('startBtn').textContent = fighters < 2 ? 'Need 2+ roosters' : '¡Pelea! Start';
   $('joinNext').textContent = mine && mine.fight ? '🙌 Sit out next round' : '🐓 Fight next round';
   renderResults();
-  if (!inGame) { stopMusic(); $('controls').classList.remove('on'); $('watchbar').style.display = 'none'; $('heat').classList.remove('on'); clearWorld(); }
+  if (!inGame) { stopMusic(); $('emoteBtn').classList.remove('on'); $('emoteMenu').classList.remove('on'); $('controls').classList.remove('on'); $('watchbar').style.display = 'none'; $('heat').classList.remove('on'); clearWorld(); }
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 $('mFight').onclick = () => send({ t: 'mode', fight: true });
@@ -336,7 +372,7 @@ function renderResults() {
     $('resCard').innerHTML = `<h2>Round ${R.round} of ${R.of}</h2>
       <div style="text-align:center;font-weight:900;margin-bottom:8px">${R.winner ? '🏆 ' + esc(R.winner) + ' rules the pit!' : '💀 Nobody survived the heat!'}</div>
       ${R.placements.map(p => `<div class="rrow"><span class="pl">#${p.place}</span><span class="dot" style="background:${p.color}"></span>
-      ${esc(p.name)}<span class="pt">+${p.pts}</span><span class="tot">${byPid[p.pid] ? byPid[p.pid].points : ''}</span></div>`).join('')}
+      ${esc(p.name)}${p.sc != null ? ` <span class="muted">⭐${p.sc}</span>` : ''}<span class="pt">+${p.pts}</span><span class="tot">${byPid[p.pid] ? byPid[p.pid].points : ''}</span></div>`).join('')}
       ${betsHtml(R)}
       <div class="muted" style="text-align:center;margin-top:10px">+1 per rooster you outlast · +2 for the win<br>Next round in <span id="rt">7</span>s</div>`;
     if (resultsShownFor !== 'r' + R.round) { resultsShownFor = 'r' + R.round; if (R.winner) sfx.crow(); }
@@ -383,13 +419,15 @@ function shadowAll(o) { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c
 // desert floor
 const sand = new THREE.Mesh(new THREE.CircleGeometry(200, 48), mat(0xe0a96d));
 sand.rotation.x = -Math.PI / 2; sand.receiveShadow = true; scene.add(sand);
-// dirt pit
+// dirt pit (everything in arenaG is built at the max radius and scaled to the round's pit size)
+const arenaG = new THREE.Group(); scene.add(arenaG);
+let curR = ARENA_R;
 const pit = new THREE.Mesh(new THREE.CircleGeometry(ARENA_R, 48), mat(0x9c6235));
-pit.rotation.x = -Math.PI / 2; pit.position.y = 0.005; pit.receiveShadow = true; scene.add(pit);
+pit.rotation.x = -Math.PI / 2; pit.position.y = 0.005; pit.receiveShadow = true; arenaG.add(pit);
 for (let i = 0; i < 70; i++) { // dirt specks & straw
   const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (ARENA_R - 0.3);
   const s = box(0.05 + Math.random() * 0.25, 0.02, 0.03, mat(Math.random() < .5 ? 0xd9b45a : 0x7a4a26));
-  s.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r); s.rotation.y = Math.random() * 3; scene.add(s);
+  s.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r); s.rotation.y = Math.random() * 3; arenaG.add(s);
 }
 // coin hills heightmap (same grid + maths as the server)
 const G = 48, GS = 18 / (G - 1), BUMP_A = 0.035, BUMP_SIG = 0.55, BUMP_MAX = 1.2;
@@ -417,7 +455,7 @@ function rebuildTerrain() {
   const pos = terrGeo.attributes.position;
   for (let k = 0; k < G * G; k++) {
     const x = pos.getX(k), z = pos.getZ(k);
-    pos.setY(k, Math.hypot(x, z) > 8.85 ? -0.1 : 0.015 + grid[k]);
+    pos.setY(k, Math.hypot(x, z) > curR - 0.15 ? -0.1 : 0.015 + grid[k]);
   }
   pos.needsUpdate = true; terrGeo.computeVertexNormals(); terrDirty = false;
 }
@@ -446,18 +484,19 @@ function resetTerrain(round) {
     const a = (i / n) * Math.PI * 2;
     const p = box(1.08, 0.9 + Math.random() * 0.12, 0.14, wood[i % 3]);
     p.position.set(Math.cos(a) * (ARENA_R + 0.08), 0.45, Math.sin(a) * (ARENA_R + 0.08));
-    p.rotation.y = -a + Math.PI / 2; shadowAll(p); scene.add(p);
+    p.rotation.y = -a + Math.PI / 2; shadowAll(p); arenaG.add(p);
   }
   const rim = new THREE.Mesh(new THREE.TorusGeometry(ARENA_R + 0.1, 0.1, 6, 64), mat(0x5c2e12));
-  rim.rotation.x = Math.PI / 2; rim.position.y = 0.95; scene.add(rim);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.95; arenaG.add(rim);
 }
 
 // standing crowd around the pit: front row at the wall, back row up on a wooden step
 const seats = []; // standing spots {g, y0, a, occ}
+const stepG = new THREE.Group(); scene.add(stepG);
 {
   const step = new THREE.Mesh(new THREE.LatheGeometry([[10.9, 0], [12.5, 0], [12.5, 0.5], [10.9, 0.5], [10.9, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 64), mat(0xa0683a));
-  step.receiveShadow = true; scene.add(step);
-  const trim = new THREE.Mesh(new THREE.TorusGeometry(10.9, 0.05, 4, 64), mat(0x6b4226)); trim.rotation.x = Math.PI / 2; trim.position.y = 0.5; scene.add(trim);
+  step.receiveShadow = true; stepG.add(step);
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(10.9, 0.05, 4, 64), mat(0x6b4226)); trim.rotation.x = Math.PI / 2; trim.position.y = 0.5; stepG.add(trim);
 }
 [[10.15, 26, 0], [11.7, 32, 0.5]].forEach(([r, n, y0]) => {
   for (let i = 0; i < n; i++) {
@@ -469,6 +508,14 @@ const seats = []; // standing spots {g, y0, a, occ}
     seats.push({ g, y0, a, occ: null });
   }
 });
+// resize the pit + crowd rings for the number of roosters in the round
+function setArena(R) {
+  if (R === curR) return; curR = R;
+  const f = R / ARENA_R; arenaG.scale.set(f, 1, f);
+  const fs = (R + 2.7) / 11.7; stepG.scale.set(fs, 1, fs);
+  for (const s of seats) { const r = s.y0 ? R + 2.7 : R + 1.15; s.g.position.set(Math.cos(s.a) * r, 0, Math.sin(s.a) * r); }
+  terrDirty = true;
+}
 // ================= cosmetics =================
 const SKINS = ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac'];
 const FEATHERS = ['#e8432b', '#f2c12e', '#2b2b2b', '#f5f1e6', '#3a7bd5', '#8e44ad', '#27ae60', '#d35400', '#b8b8b8', '#ff7eb6'];
@@ -479,6 +526,13 @@ const EXTRA_HATS = [['charro', '✨ Charro'], ['hardhat', '👷 Hard hat'], ['ch
 const R_HATS = [['none', '🚫 None'], ['sombrero', '👒 Sombrero'], ['cowboy', '🤠 Cowboy'], ['crown', '👑 Crown'], ['tophat', '🎩 Top hat'], ['bandana', '🎀 Bandana'], ...EXTRA_HATS];
 const F_HATS = [['sombrero', '👒 Sombrero'], ['cowboy', '🤠 Cowboy'], ['straw', '👒 Straw hat'], ['bandana', '🎀 Bandana'], ['tophat', '🎩 Top hat'], ['crown', '👑 Crown'], ...EXTRA_HATS, ['none', '🚫 None']];
 const FIXED_COLOR_HATS = ['crown', 'cone', 'viking', 'chef'];
+const SPECIAL_INFO = {
+  tornado:  { icon: '🌪️', name: 'Tornado',       desc: 'Spin like a tornado for over a second, hitting everyone around you. You can keep moving.' },
+  fireball: { icon: '🔥', name: 'Fireball',      desc: 'Spit a big fireball straight ahead. Huge damage if it lands.' },
+  thunder:  { icon: '⚡', name: 'Thunder Stomp', desc: 'Leap up and slam down. Shockwave hits everyone nearby, hardest up close.' },
+  feathers: { icon: '🪶', name: 'Feather Storm', desc: 'Fire five razor feathers in a fan. Great for crowds.' },
+  chancla:  { icon: '👡', name: 'La Chancla',    desc: 'A giant sandal drops from the sky on the nearest rooster. They can run if they see it coming.' },
+};
 const PONCHOS = [['sarape', '🌈 Sarape'], ['zigzag', '⚡ Zigzag'], ['diamond', '🔷 Diamonds'], ['solid', '⬛ Plain'], ['none', '👕 No poncho']];
 function hashStr(s) { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
 function pick(arr, h, k) { return arr[(h >>> k) % arr.length]; }
@@ -712,12 +766,12 @@ function makeTag(name, color) {
   s.userData = { c, t, name, color, hp: -1 };
   return s;
 }
-function drawTag(s, hp, isMe, stam = 100, blocking = false) {
+function drawTag(s, hp, isMe, stam = 100, blocking = false, score = null) {
   const u = s.userData; const st = Math.round(stam / 5);
-  if (u.hp === hp && u.me === isMe && u.st === st && u.bl === blocking) return; u.hp = hp; u.me = isMe; u.st = st; u.bl = blocking;
+  if (u.hp === hp && u.me === isMe && u.st === st && u.bl === blocking && u.sc === score) return; u.hp = hp; u.me = isMe; u.st = st; u.bl = blocking; u.sc = score;
   const x = u.c.getContext('2d'); x.clearRect(0, 0, 256, 100);
   x.font = '900 30px Rubik, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#2a1a12'; x.fillStyle = isMe ? '#f2a900' : '#fff3dc';
-  const label = (isMe ? '▼ ' : '') + u.name; x.strokeText(label, 128, 34); x.fillText(label, 128, 34);
+  const label = (isMe ? '▼ ' : '') + u.name + (score != null ? ' ⭐' + score : ''); x.strokeText(label, 128, 34); x.fillText(label, 128, 34);
   x.fillStyle = '#2a1a12'; roundRect(x, 18, 50, 220, 34, 10); x.fill();
   x.fillStyle = hp > 50 ? '#3bbf5a' : hp > 25 ? '#f2a900' : '#e8432b'; roundRect(x, 23, 55, 210 * hp / 100, 24, 7); x.fill();
   x.fillStyle = '#fff'; x.font = '900 20px Rubik, sans-serif'; x.fillText(Math.ceil(hp) + ' HP', 128, 74);
@@ -791,12 +845,16 @@ const roosters = new Map(); // pid -> {g, tag, blob, last}
 function clearWorld() {
   for (const r of roosters.values()) { scene.remove(r.g); scene.remove(r.blob); }
   roosters.clear(); snaps = []; resetTerrain(-1);
+  for (const m of projs.values()) scene.remove(m); projs.clear();
+  if (pinata) { scene.remove(pinata); pinata = null; }
+  for (const c of candies.values()) scene.remove(c); candies.clear(); while (poops.length) scene.remove(poops.pop());
   updateSeats([]);
 }
 
 let lastSnap = null, prevAlive = {}, introShown = 0, myAlive = false, inFight = false;
 function onSnap(m) {
   m.at = performance.now();
+  if (m.ar) setArena(m.ar);
   if (lobby && lobby.round !== terrRound && m.ph === 'fight') { resetTerrain(lobby.round); backing = null; }
   snaps.push(m); if (snaps.length > 4) snaps.shift();
   lastSnap = m;
@@ -816,9 +874,10 @@ function onSnap(m) {
   }
   // HUD
   const alive = m.r.filter(r => r[6]).length;
-  $('aliveChip').textContent = '🐓 ' + alive + ' left';
+  $('aliveChip').textContent = m.mode === 'pinata' ? '⭐ ' + ((m.r.find(r => r[0] === pid) || [])[12] ?? '—') : '🐓 ' + alive + ' left';
+  syncPinata(m); syncCandy(m); syncPoop(m);
   $('roundChip').textContent = lobby ? `Round ${lobby.round}/${lobby.rounds}` : '';
-  const s = Math.floor(m.tm); $('timeChip').textContent = (m.heat ? '🔥 ' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const s = m.left != null ? m.left : Math.floor(m.tm); $('timeChip').textContent = (m.mode === 'pinata' ? '🪅 ' : m.heat ? '🔥 ' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   $('heat').classList.toggle('on', !!m.heat && m.ph === 'fight');
   if (m.heat && !onSnap.heatShown) { onSnap.heatShown = true; banner('¡CALOR! 🔥', 1600); }
   if (!m.heat) onSnap.heatShown = false;
@@ -831,6 +890,7 @@ function onSnap(m) {
   myAlive = !!(mine && mine[6]);
   inFight = m.ph === 'fight';
   $('controls').classList.toggle('on', myAlive && inFight);
+  $('emoteBtn').classList.toggle('on', m.ph === 'fight' || m.ph === 'results');
   $('watchbar').style.display = !myAlive && inFight ? 'flex' : 'none';
   $('watchMsg').textContent = mine ? '🪶 You got plucked! Off to the cuck stand 🙌' : '🙌 Watching from the cuck stand';
   // seats: anyone not alive in the pit sits in the chairs
@@ -863,9 +923,27 @@ function renderBets(m) {
     ${m.b.jp ? `<div class="hint" style="color:var(--gold)">🎰 +$${m.b.jp} carried over</div>` : ''}
     ${rows}
     <div class="wal"><span>Your cash</span><span style="color:${cash ? '#6be37e' : '#ff7a6b'}">$${cash}</span></div>
-    <div class="hint">${!canThrow ? 'Get ready…' : !cash ? 'Broke! 💸 Bailout next round' : backing ? 'Tap the pit to throw $1 · hold to keep throwing' : '👆 Tap a rooster to bet on it'}</div>`;
+    <div class="hint">${!canThrow ? 'Get ready…' : !cash ? 'Broke! 💸 Bailout next round' : backing ? 'Tap the pit to throw $1 · hold to keep throwing' : '👆 Tap a rooster (in the pit or here) to bet on it'}</div>`;
   if (html !== box._h) { box._h = html; box.innerHTML = html;
-    box.querySelectorAll('[data-b]').forEach(el => el.onpointerdown = e => { e.stopPropagation(); backing = el.dataset.b; box._h = ''; renderBets(lastSnap); }); }
+  }
+}
+// one listener on the board itself (rows get rebuilt as odds change, so per-row handlers miss taps)
+$('bets').addEventListener('pointerdown', e => {
+  const row = e.target.closest('[data-b]'); if (!row) return;
+  e.stopPropagation(); e.preventDefault(); pickBacking(row.dataset.b);
+});
+function pickBacking(id) { backing = id; const b = $('bets'); b._h = ''; if (lastSnap) renderBets(lastSnap); sfx.beep(990); vibrate(15); }
+// tapping a rooster in the pit backs it
+function roosterAt(e) {
+  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const alive = lastSnap ? new Set(lastSnap.r.filter(r => r[6]).map(r => r[0])) : new Set();
+  let best = null, bd = 1e9;
+  for (const [id, R] of roosters) {
+    if (!alive.has(id)) continue;
+    const c = new THREE.Vector3(R.g.position.x, R.g.position.y + 1, R.g.position.z);
+    const d = ray.ray.distanceToPoint(c); if (d < 1.1 && d < bd) { bd = d; best = id; }
+  }
+  return best;
 }
 // tap / hold on the pit to throw coins
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -881,7 +959,10 @@ function throwCoin() {
   send({ t: 'throw', tx: +throwPt.x.toFixed(2), tz: +throwPt.z.toFixed(2), ox: +o.x.toFixed(2), oy: +o.y.toFixed(2), oz: +o.z.toFixed(2), back: backing });
 }
 canvas.addEventListener('pointerdown', e => {
-  if (!canThrow) return; throwPtr = e.pointerId; aim(e); throwCoin();
+  if (!canThrow) return;
+  const hit = roosterAt(e);
+  if (hit && hit !== backing) { pickBacking(hit); return; } // first tap on a rooster picks it, taps after that throw money
+  throwPtr = e.pointerId; aim(e); throwCoin();
   clearInterval(throwTimer); throwTimer = setInterval(throwCoin, 230);
 });
 canvas.addEventListener('pointermove', e => { if (e.pointerId === throwPtr) aim(e); });
@@ -946,9 +1027,21 @@ function fx(e) {
   else if (e.k === 'heat') { if (e.v === pid) { vibrate(15); dmgNum('#d35400', 0.9); } }
   else if (e.k === 'parry') { burst(e.x, e.y, e.z, 0, 8, 3, 0.6, 'star'); popText('🛡️ PARRY', e.x, e.y, e.z, '#1fa5a0', 1.4); sfx.parry(); cheer = 1; if (e.v === pid || e.a === pid) vibrate([20, 20, 60]); }
   else if (e.k === 'guardbreak') { popText('💥 GUARD BROKEN', e.x, e.y, e.z, '#a3201b', 1.5); sfx.spur(); shake = 0.25; }
+  else if (e.k === 'spin') { burst(e.x, e.y, e.z, col, 6, 4, 0.8); dmgNum('#d35400', 1.25); sfx.peck(); cheer = Math.min(1, cheer + 0.35); if (e.v === pid) vibrate(35); }
+  else if (e.k === 'spec') { burst(e.x, e.y, e.z, col, 10, 5, 1); dmgNum('#8e44ad', 1.6); sfx.spur(); cheer = 1; shake = 0.3; if (e.v === pid) vibrate([60, 30, 60]); }
+  else if (e.k === 'special') { const info = SPECIAL_INFO[e.s] || SPECIAL_INFO.tornado; const R2 = roosters.get(e.v); if (R2) popText(info.icon + ' ' + info.name.toUpperCase() + '!', R2.g.position.x, R2.g.position.y + 2.2, R2.g.position.z, '#8e44ad', 2.2); sfx.special(); shake = 0.2; cheer = 1; }
+  else if (e.k === 'proj') { spawnProj(e); }
+  else if (e.k === 'pend') { endProj(e); }
+  else if (e.k === 'shock') { shockRing(e.x, e.z); sfx.boom(); shake = 0.5; }
+  else if (e.k === 'phit') { burst(e.x, e.y, e.z, 0xe94e77, 6, 4, 0.9); popText('-' + e.d, e.x, e.y + 0.4, e.z, '#e94e77', 1.1); sfx.peck(); if (pinata) pinata.userData.wob = 1; }
+  else if (e.k === 'pbreak') { for (const c of [0xe94e77, 0xf2a900, 0x1fa5a0, 0x27ae60, 0x8e44ad]) burst(e.x, e.y, e.z, c, 14, 7, 2); popText('🪅 ' + e.n + ' BROKE IT! +10⭐', e.x, e.y + 1, e.z, '#e94e77', 2.6); sfx.boom(); cheer = 1; shake = 0.4; }
+  else if (e.k === 'candy') { popText('+3⭐', e.x, 0.6, e.z, '#f2a900', 0.9); if (e.v === pid) { sfx.candy(); vibrate(10); } }
+  else if (e.k === 'slip') { popText('💩 SLIP', e.x, e.y, e.z, '#6b4226', 1.1); sfx.fart(); }
+  else if (e.k === 'respawn') { burst(e.x, 0.5, e.z, 0xffffff, 8, 3, 0.8, 'star'); }
   else if (e.k === 'miss') { popText('MISS', e.x, e.y, e.z, '#7a7a7a', 0.9); }
   else if (e.k === 'dodge') { burst(e.x, e.y + 0.3, e.z, 0xd9b45a, 5, 2, 0.5); sfx.whoosh(); }
   else if (e.k === 'c') { spawnFlyingCoin(e); }
+  else if (e.k === 'emote') { playEmote(e); }
   else if (e.k === 'bonk') { popText('💰', e.x, e.y, e.z, '#b8860b', 0.6); }
   else if (e.k === 'heat') { if (e.v === pid) vibrate(15); }
   else if (e.k === 'ko') {
@@ -962,9 +1055,96 @@ function fx(e) {
 function banner(t, ms) { const b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), ms); }
 function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
 
+// ================= specials: projectiles + shockwave =================
+const projs = new Map();
+function spawnProj(e) {
+  let m;
+  if (e.kind === 'fire') { m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff7a1a })); m.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 6), new THREE.MeshBasicMaterial({ color: 0xfff36b }))); m.position.y = 1.0; }
+  else if (e.kind === 'feather') { m = new THREE.Mesh(featherGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); m.scale.setScalar(2.2); m.position.y = 1.0; m.rotation.set(Math.PI / 2, 0, -Math.atan2(e.vz, e.vx) - Math.PI / 2); }
+  else if (e.kind === 'chancla') { // warning circle on the ground + sandal falling from the sky
+    m = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.5, 32), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; m.add(ring);
+    const sandal = new THREE.Group(); const sole = box(0.9, 0.12, 2.0, mat(0x2a6fd6)); sandal.add(sole); const strap = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 6, 12, Math.PI), mat(0xffffff)); strap.position.set(0, 0.06, -0.3); sandal.add(strap);
+    sandal.position.y = 9; m.add(sandal); m.userData.sandal = sandal; m.userData.ring = ring;
+  }
+  m.position.x = e.x; m.position.z = e.z; m.userData = { ...m.userData, vx: e.vx, vz: e.vz, life: e.life, max: e.life, kind: e.kind };
+  scene.add(m); projs.set(e.id, m);
+}
+function endProj(e) {
+  const m = projs.get(e.id); if (m) { scene.remove(m); projs.delete(e.id); }
+  if (e.boom) { burst(e.x, 0.8, e.z, e.kind === 'fire' ? 0xff7a1a : e.kind === 'chancla' ? 0x2a6fd6 : 0xffffff, 16, 6, 1); if (e.kind !== 'feather') { sfx.boom(); shake = 0.35; } }
+}
+const rings = [];
+function shockRing(x, z) {
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.2, 40), new THREE.MeshBasicMaterial({ color: 0xfff36b, transparent: true, side: THREE.DoubleSide }));
+  r.rotation.x = -Math.PI / 2; r.position.set(x, 0.1, z); r.userData.t = 0; scene.add(r); rings.push(r);
+  burst(x, 0.3, z, 0xd9b45a, 20, 6, 1);
+}
+function tickSpecials(dt) {
+  for (const [id, m] of projs) {
+    const u = m.userData; u.life -= dt;
+    if (u.kind === 'chancla') { const k = 1 - Math.max(0, u.life) / u.max; u.sandal.position.y = 9 * (1 - k * k); u.sandal.rotation.x = k * 6; u.ring.material.opacity = 0.4 + 0.5 * Math.abs(Math.sin(k * 20)); }
+    else { m.position.x += u.vx * dt; m.position.z += u.vz * dt; if (u.kind === 'fire') { m.scale.setScalar(1 + Math.sin(performance.now() / 50) * 0.1); if (Math.random() < 0.6) burst(m.position.x, 1, m.position.z, 0xff9a3a, 1, 1, 0.4); } }
+    if (u.life < -0.5) { scene.remove(m); projs.delete(id); }
+  }
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.userData.t += dt; const k = r.userData.t / 0.5; r.scale.setScalar(1 + k * 3.2); r.material.opacity = 1 - k; if (k >= 1) { scene.remove(r); rings.splice(i, 1); } }
+}
+
+// ================= piñata, candy, poop =================
+let pinata = null, pinTag = null;
+function makePinata() { // burro piñata with paper fringe stripes, hanging from a rope
+  const g = new THREE.Group(), cols = [0xe94e77, 0xf2a900, 0x1fa5a0, 0x27ae60, 0x8e44ad, 0xff7f50];
+  const body = new THREE.Group(); g.add(body);
+  for (let i = 0; i < 6; i++) { const ring = cyl(0.42, 0.42, 0.22, mat(cols[i]), 14); ring.rotation.z = Math.PI / 2; ring.position.x = -0.55 + i * 0.22; body.add(ring); }
+  const neck = cyl(0.18, 0.24, 0.6, mat(cols[1]), 10); neck.position.set(0.7, 0.35, 0); neck.rotation.z = -0.5; body.add(neck);
+  const head = box(0.5, 0.32, 0.32, mat(cols[0])); head.position.set(0.95, 0.65, 0); body.add(head);
+  for (const z of [-0.1, 0.1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 6), mat(cols[3])); ear.position.set(0.85, 0.95, z); body.add(ear);
+    const eye = sph(0.04, mat(0x000000), 6); eye.position.set(1.12, 0.72, z * 1.4); body.add(eye); }
+  for (const [x, z] of [[-0.4, -0.2], [-0.4, 0.2], [0.4, -0.2], [0.4, 0.2]]) { const leg = cyl(0.08, 0.08, 0.5, mat(cols[4]), 8); leg.position.set(x, -0.55, z); body.add(leg); }
+  const tail = box(0.4, 0.06, 0.06, mat(cols[5])); tail.position.set(-0.85, 0.1, 0); tail.rotation.z = 0.6; body.add(tail);
+  const rope = cyl(0.025, 0.025, 6, mat(0xd9b45a), 5); rope.position.y = 3.3; g.add(rope);
+  body.position.y = 0; g.position.y = 2.0; g.userData = { body, rope, wob: 0 };
+  return shadowAll(g);
+}
+function syncPinata(m) {
+  const P = m.pin;
+  if (!P || !P[4]) { if (pinata) { scene.remove(pinata); pinata = null; } return; }
+  if (!pinata) { pinata = makePinata(); pinTag = makeTag('🪅 PIÑATA', '#e94e77'); pinTag.position.y = 1.4; pinata.add(pinTag); scene.add(pinata); }
+  pinata.userData.tx = P[0]; pinata.userData.tz = P[1];
+  drawTag(pinTag, Math.round(P[2] / P[3] * 100), false, 0, false); pinTag.userData.name = '🪅 ' + P[2] + '/' + P[3];
+}
+function tickPinata(dt, time) {
+  if (!pinata) return; const u = pinata.userData;
+  pinata.position.x += ((u.tx ?? 0) - pinata.position.x) * Math.min(1, dt * 10); pinata.position.z += ((u.tz ?? 0) - pinata.position.z) * Math.min(1, dt * 10);
+  u.wob = Math.max(0, u.wob - dt * 2); u.body.rotation.z = Math.sin(time * 18) * 0.25 * u.wob; u.body.rotation.y = time * 0.4;
+  u.rope.rotation.z = -pinata.position.x * 0.04; u.rope.rotation.x = pinata.position.z * 0.04;
+}
+const candies = new Map(), CANDY_COLS = [0xe94e77, 0xf2a900, 0x1fa5a0, 0x27ae60, 0x8e44ad];
+function syncCandy(m) {
+  const want = new Set((m.cd || []).map(c => c[0]));
+  for (const [id, c] of candies) if (!want.has(id)) { scene.remove(c); candies.delete(id); }
+  for (const [id, x, z, ci] of m.cd || []) if (!candies.has(id)) {
+    const g = new THREE.Group(); const core = sph(0.18, mat(CANDY_COLS[ci]), 10); core.scale.x = 1.3; g.add(core);
+    for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.2, 6), mat(CANDY_COLS[(ci + 2) % 5])); w.rotation.z = sx * Math.PI / 2; w.position.x = sx * 0.3; g.add(w); }
+    g.position.set(x, 0.35, z); g.userData.ph = Math.random() * 6; scene.add(g); candies.set(id, g);
+  }
+}
+const poops = [];
+function syncPoop(m) {
+  const list = m.pp || [];
+  while (poops.length > list.length) scene.remove(poops.pop());
+  while (poops.length < list.length) {
+    const g = new THREE.Group(), pm = mat(0x6b4226);
+    [[0.28, 0.1, 0], [0.2, 0.08, 0.13], [0.12, 0.06, 0.24]].forEach(([r, t, y]) => { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 6, 14), pm); ring.rotation.x = Math.PI / 2; ring.position.y = y + 0.08; g.add(ring); });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.15, 8), pm); tip.position.y = 0.4; g.add(tip);
+    scene.add(g); poops.push(g);
+  }
+  list.forEach(([x, z], i) => poops[i].position.set(x, groundH(x, z), z));
+}
+
 // ================= input =================
 const input = { mx: 0, mz: 0, b: 0 };
-const BIT = { peck: 1, wingL: 2, wingR: 4, kickL: 8, kickR: 16, dash: 32, wing: 64, kick: 128, block: 256, dodge: 512 };
+const BIT = { peck: 1, wingL: 2, wingR: 4, kickL: 8, kickR: 16, dash: 32, wing: 64, kick: 128, block: 256, dodge: 512, special: 1024, spin: 2048 };
 let pulseBits = 0;
 function pulse(bit) { pulseBits |= bit; sendInput(); setTimeout(() => { pulseBits &= ~bit; sendInput(); }, 110); }
 let stickCenterT = 0, lastDodge = 0;
@@ -996,12 +1176,20 @@ let btnBits = 0, keyBits = 0;
   const up = () => { btnBits &= ~BIT.block; el.classList.remove('down'); sendInput(); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }
-// PECK: tap
+// PECK: tap = peck (with a tiny lunge), hold = spin attack
 {
-  const el = $('bPeck');
-  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('down'); pulse(BIT.peck); });
-  const up = () => el.classList.remove('down');
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  const el = $('bPeck'); let timer = null, used = false, kid = null;
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); kid = e.pointerId; used = false; el.classList.add('down');
+    timer = setTimeout(() => { used = true; pulse(BIT.spin); }, 260);
+  });
+  const up = e => { if (e.pointerId !== kid) return; kid = null; clearTimeout(timer); el.classList.remove('down'); if (!used) pulse(BIT.peck); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { kid = null; clearTimeout(timer); el.classList.remove('down'); });
+}
+// SPECIAL: appears in the middle of the buttons once the meter is full
+{
+  const el = $('bSpec');
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pulse(BIT.special); el.classList.remove('ready'); });
 }
 // WING: tap = slash toward the nearest rooster; swipe left/right on it = slash toward that side of the screen
 {
@@ -1037,7 +1225,8 @@ function kb() {
   input.mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   // J peck · Q/E wing left/right · K kick · Space dash · L block · Shift dodge
   keyBits = (keys.KeyJ ? BIT.peck : 0) | (keys.KeyK ? BIT.kick : 0) | (keys.Space ? BIT.dash : 0) | (keys.KeyL ? BIT.block : 0)
-    | (keys.KeyQ ? BIT.wingL : 0) | (keys.KeyE ? BIT.wingR : 0) | (keys.ShiftLeft || keys.ShiftRight ? BIT.dodge : 0);
+    | (keys.KeyQ ? BIT.wingL : 0) | (keys.KeyE ? BIT.wingR : 0) | (keys.ShiftLeft || keys.ShiftRight ? BIT.dodge : 0)
+    | (keys.KeyF ? BIT.special : 0) | (keys.KeyR ? BIT.spin : 0);
   sendInput();
 }
 let lastSent = '';
@@ -1070,6 +1259,14 @@ const sfx = {
   ko: () => { noise(1.4, 0.35, 900); tone(500, 180, 0.4, 'triangle', 0.15); },
   beep: f => tone(f, f, 0.15, 'square', 0.1),
   toss: () => tone(1400, 2000, 0.05, 'triangle', 0.05),
+  fart: () => { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t);
+    for (let i = 0; i < 8; i++) o.frequency.linearRampToValueAtTime(70 + Math.random() * 60, t + i * 0.06); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.6); },
+  special: () => { tone(300, 1200, 0.35, 'sawtooth', 0.1); noise(0.4, 0.25, 1500); },
+  boom: () => { tone(160, 40, 0.5, 'sawtooth', 0.22); noise(0.5, 0.45, 300); },
+  candy: () => tone(1500, 2200, 0.08, 'triangle', 0.07),
+  laugh: () => { for (let i = 0; i < 5; i++) setTimeout(() => tone(520 - i * 30, 420 - i * 30, 0.09, 'square', 0.06), i * 120); },
+  dance: () => { [523, 659, 784, 659, 523, 784].forEach((f, i) => setTimeout(() => tone(f, f, 0.1, 'triangle', 0.07), i * 130)); },
   parry: () => { tone(1800, 1800, 0.12, 'square', 0.08); tone(2700, 2700, 0.2, 'triangle', 0.06); },
   whoosh: () => noise(0.18, 0.18, 400),
   clink: () => { tone(2600, 2400, 0.08, 'triangle', 0.05); tone(3300, 3100, 0.06, 'sine', 0.04); },
@@ -1086,23 +1283,69 @@ const camTarget = new THREE.Vector3(), camPos = new THREE.Vector3(0, 30, 30);
 let lastT = performance.now(), idleAng = 0;
 function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; }
 
+// ================= leave =================
+$('leaveBtn').onclick = () => {
+  joined = false; send({ t: 'leave' }); sessionStorage.removeItem('gl_room');
+  try { ws.close(); } catch {}
+  lobby = null; qrFor = null; stopMusic(); clearWorld();
+  ['lobby', 'hud'].forEach(id => $(id).classList.remove('on')); document.body.classList.remove('ingame');
+  $('results').classList.remove('on'); $('controls').classList.remove('on'); $('emoteBtn').classList.remove('on');
+  $('home').classList.add('on');
+};
+
+// ================= emotes =================
+const EMOTES = { crow: '🐓 COCK-A-DOODLE-DOO!', dance: '💃 ¡A bailar!', flex: '💪 ¡Mírame!', laugh: '😂 JAJAJA', strut: '😤 Look at me', poop: '💩 ...' };
+$('emoteBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); $('emoteMenu').classList.toggle('on'); });
+$('emoteMenu').addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-e]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+  send({ t: 'emote', e: b.dataset.e }); $('emoteMenu').classList.remove('on');
+});
+function playEmote(ev) {
+  const text = EMOTES[ev.e]; if (!text) return;
+  const R = roosters.get(ev.v), alive = lastSnap && lastSnap.r.some(r => r[0] === ev.v && r[6]);
+  let host = null, y = 3.1;
+  if (R && alive) { R.emote = { e: ev.e, t: 2.2 }; host = R.g; }
+  else { const so = seatOcc.get(ev.v); if (so) { so.p.userData.emoteT = 2.2; host = so.p; y = 3.2; } }
+  if (host) {
+    if (host.userData.bubble) host.remove(host.userData.bubble);
+    const b = textSprite(text, '#2a1a12', '#fff3dc', ev.e === 'crow' ? 2.6 : 1.8); b.position.y = y; b.userData.life = 2.2;
+    host.add(b); host.userData.bubble = b; bubbles.push({ host, b });
+  }
+  if (ev.e === 'crow') sfx.crow(); else if (ev.e === 'poop') sfx.fart(); else if (ev.e === 'laugh') sfx.laugh(); else if (ev.e === 'dance') sfx.dance(); else sfx.beep(330);
+}
+const bubbles = [];
+
 // ================= wardrobe (lobby) =================
 let myLook = (() => { try { return JSON.parse(localStorage.getItem('gl_look') || 'null'); } catch { return null; } })();
 let lookTab = 'rooster', lookSent = false;
 function curLook() { const m = me(); return { ...randomLook(pid, m ? m.color : null), ...(myLook || {}) }; }
 function setLook(k, v) { myLook = { ...curLook(), [k]: v }; localStorage.setItem('gl_look', JSON.stringify(myLook)); send({ t: 'look', look: myLook }); renderLook(); }
+const NAMES = {
+  feather: ['Red', 'Gold', 'Black', 'White', 'Blue', 'Purple', 'Green', 'Orange', 'Silver', 'Pink'],
+  tail: ['Forest green', 'Black', 'Maroon', 'Navy', 'Gold', 'White', 'Purple', 'Teal'],
+  hatc: ['Straw', 'Brown', 'Black', 'Rust', 'Teal', 'White', 'Pink', 'Gold'],
+  poncho: ['Rust', 'Teal', 'Pink', 'Gold', 'Blue', 'Green', 'Purple', 'Black', 'Cream'],
+  skin: ['Medium', 'Tan', 'Deep', 'Golden', 'Light'],
+};
+function dd(key, label, opts, val, swatch) { // one dropdown row: [value, text] options, optional colour dot
+  return `<div class="opt"><label>${label}</label><select data-k="${key}">${opts.map(([v, t]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${t}</option>`).join('')}</select>${swatch ? `<span class="swatch" style="background:${val}"></span>` : ''}</div>`;
+}
+const colorOpts = (cols, names) => cols.map((c, i) => [c, names[i] || c]);
 function swatches(key, colors, val) { return `<div class="sws">${colors.map(c => `<button class="sw ${c === val ? 'on' : ''}" style="background:${c}" data-k="${key}" data-v="${c}"></button>`).join('')}</div>`; }
 function chips(key, opts, val) { return `<div class="sws">${opts.map(([v, t]) => `<button class="ch ${v === val ? 'on' : ''}" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div>`; }
 function renderLook() {
   const L = curLook();
   document.querySelectorAll('#lookTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === lookTab));
+  const sp = L.special || 'tornado';
   $('lookOpts').innerHTML = lookTab === 'rooster'
-    ? `<label>Feathers</label>${swatches('feather', FEATHERS, L.feather)}<label>Tail</label>${swatches('tail', TAILS, L.tail)}
-       <label>Hat</label>${chips('rhat', R_HATS, L.rhat)}${L.rhat !== 'none' && !FIXED_COLOR_HATS.includes(L.rhat) ? `<label>${L.rhat === 'luchador' ? 'Mask' : 'Hat'} colour</label>${swatches('rhatColor', HAT_COLORS, L.rhatColor)}` : ''}`
-    : `<label>Hat</label>${chips('fhat', F_HATS, L.fhat)}${L.fhat !== 'none' && !FIXED_COLOR_HATS.includes(L.fhat) ? `<label>${L.fhat === 'luchador' ? 'Mask' : 'Hat'} colour</label>${swatches('fhatColor', HAT_COLORS, L.fhatColor)}` : ''}
-       <label>Poncho</label>${chips('poncho', PONCHOS, L.poncho)}<label>${L.poncho === 'none' ? 'Shirt' : 'Poncho'} colour</label>${swatches('ponchoColor', PONCHO_COLORS, L.ponchoColor)}
-       <label>Skin</label>${swatches('skin', SKINS, L.skin)}`;
-  $('lookOpts').querySelectorAll('[data-k]').forEach(b => b.onclick = () => setLook(b.dataset.k, b.dataset.v));
+    ? dd('special', 'Special move', Object.entries(SPECIAL_INFO).map(([k, v]) => [k, v.icon + ' ' + v.name]), sp)
+      + `<div class="muted" style="margin:-4px 0 12px">${SPECIAL_INFO[sp].desc}</div>`
+      + dd('feather', 'Feathers', colorOpts(FEATHERS, NAMES.feather), L.feather, true) + dd('tail', 'Tail', colorOpts(TAILS, NAMES.tail), L.tail, true)
+      + dd('rhat', 'Hat', R_HATS, L.rhat) + (L.rhat !== 'none' && !FIXED_COLOR_HATS.includes(L.rhat) ? dd('rhatColor', (L.rhat === 'luchador' ? 'Mask' : 'Hat') + ' colour', colorOpts(HAT_COLORS, NAMES.hatc), L.rhatColor, true) : '')
+    : dd('fhat', 'Hat', F_HATS, L.fhat) + (L.fhat !== 'none' && !FIXED_COLOR_HATS.includes(L.fhat) ? dd('fhatColor', (L.fhat === 'luchador' ? 'Mask' : 'Hat') + ' colour', colorOpts(HAT_COLORS, NAMES.hatc), L.fhatColor, true) : '')
+      + dd('poncho', 'Poncho', PONCHOS, L.poncho) + dd('ponchoColor', (L.poncho === 'none' ? 'Shirt' : 'Poncho') + ' colour', colorOpts(PONCHO_COLORS, NAMES.poncho), L.ponchoColor, true)
+      + dd('skin', 'Skin', colorOpts(SKINS, NAMES.skin), L.skin, true);
+  $('lookOpts').querySelectorAll('select[data-k]').forEach(sel => sel.onchange = () => setLook(sel.dataset.k, sel.value));
   buildPreview(L);
 }
 document.querySelectorAll('#lookTabs button').forEach(b => b.onclick = () => { lookTab = b.dataset.t; renderLook(); });
@@ -1228,7 +1471,7 @@ function frame(now) {
       const face = lerpAngle(ra[4], rb[4], t);
       const g = R.g, u = g.userData;
       const speed = Math.hypot(x - R.x, z - R.z) / Math.max(dt, 0.001); R.x = x; R.z = z;
-      const alive = rb[6], act = rb[7], air = rb[8], stun = rb[9], peck = act === 1, blk = rb[11] & 1, dodging = rb[11] & 2;
+      const alive = rb[6], act = rb[7], air = rb[8], stun = rb[9], peck = act === 1, blk = rb[11] & 1, dodging = rb[11] & 2, tornado = rb[11] & 4;
       if (!alive) {
         // knocked out: tip over, fade
         R.dead = (R.dead || 0) + dt;
@@ -1270,8 +1513,35 @@ function frame(now) {
       // stun wobble
       g.rotation.z = stun ? Math.sin(time * 40) * 0.25 : 0;
       u.tail.rotation.z = Math.sin(time * 3 + z) * 0.05;
-      drawTag(R.tag, rb[5], rb[0] === pid, rb[10] ?? 100, !!(rb[11] & 1));
-      if (rb[0] === pid) { $('stamBar').style.width = (rb[10] ?? 100) + '%'; }
+      u.body.scale.x = u.body.scale.z = 1;
+      // spin attack (act 8) and tornado special: whole body whirls, wings out
+      if (act === 8 || tornado) {
+        R.whirl = (R.whirl || 0) + dt * (tornado ? 28 : 22); u.body.rotation.y = R.whirl;
+        u.wings[0].rotation.x = -1.3; u.wings[1].rotation.x = 1.3;
+        if (tornado && Math.random() < 0.5) burst(x + (Math.random() - .5) * 3, 0.2 + Math.random() * 1.5, z + (Math.random() - .5) * 3, 0xd9b45a, 1, 2, 0.5);
+      } else R.whirl = 0;
+      if (R.emote && R.emote.t > 0) {
+        R.emote.t -= dt; const E = R.emote.e;
+        if (E === 'crow') { u.neck.rotation.z = 0.55 + Math.sin(time * 18) * 0.08; u.wings[0].rotation.x = -0.6 - Math.abs(Math.sin(time * 12)) * 0.5; u.wings[1].rotation.x = 0.6 + Math.abs(Math.sin(time * 12)) * 0.5; }
+        else if (E === 'dance') { // stomping feet + hip sway
+          const st = Math.sin(time * 14); u.legs[0].rotation.z = Math.max(0, st) * 0.9; u.legs[1].rotation.z = Math.max(0, -st) * 0.9;
+          u.legs[0].rotation.x = Math.max(0, st) * 0.4; u.legs[1].rotation.x = -Math.max(0, -st) * 0.4;
+          u.body.rotation.y = Math.sin(time * 7) * 0.45; u.body.position.y = Math.abs(st) * 0.12; u.neck.rotation.z = Math.sin(time * 14) * 0.25;
+        } else if (E === 'flex') { u.wings[0].rotation.x = -1.5; u.wings[1].rotation.x = 1.5; u.body.scale.x = u.body.scale.z = 1.15; u.neck.rotation.z = 0.3; }
+        else if (E === 'laugh') { u.body.rotation.z = Math.sin(time * 40) * 0.1; u.neck.rotation.z = 0.5 + Math.sin(time * 30) * 0.15; }
+        else if (E === 'poop') { u.body.position.y = -0.25; u.body.rotation.z = -0.35 + Math.sin(time * 30) * 0.04; u.tail.rotation.z = 0.5; u.neck.rotation.z = 0.2; }
+        else if (E === 'strut') { // proud strut: chest out, head pumping, high knees
+          const st = Math.sin(time * 9); u.body.scale.x = u.body.scale.z = 1.1; u.body.rotation.z = 0.2;
+          u.neck.position.x = 0.42 + Math.max(0, st) * 0.18; u.legs[0].rotation.z = Math.max(0, st) * 1.0; u.legs[1].rotation.z = Math.max(0, -st) * 1.0;
+        }
+      } else { u.legs[0].rotation.x = u.legs[1].rotation.x = 0; }
+      drawTag(R.tag, rb[5], rb[0] === pid, rb[10] ?? 100, !!(rb[11] & 1), b.mode === 'pinata' ? rb[12] : null);
+      if (rb[0] === pid) {
+        $('stamBar').style.width = (rb[10] ?? 100) + '%';
+        const en = rb[13] ?? 0; $('enBar').style.width = en + '%'; $('enWrap').classList.toggle('full', en >= 100);
+        $('enLbl').textContent = en >= 100 ? 'SPECIAL READY!' : 'SPECIAL · get hit to charge';
+        $('bSpec').classList.toggle('ready', en >= 100); $('bSpec').querySelector('b').textContent = (SPECIAL_INFO[rb[14]] || SPECIAL_INFO.tornado).icon;
+      }
       pts.push([x, z]); cx += x; cz += z; cnt++;
     }
     if (cnt) { cx /= cnt; cz /= cnt; for (const [x, z] of pts) spread = Math.max(spread, Math.hypot(x - cx, z - cz)); }
@@ -1280,7 +1550,7 @@ function frame(now) {
   // camera
   const portrait = innerHeight > innerWidth;
   if (inGame) {
-    const fit = Math.min(ARENA_R + 1, spread + 2.5) * (portrait ? 2.3 : 1.15);
+    const fit = Math.min(curR + 1, spread + 2.5) * (portrait ? 2.3 : 1.15);
     camTarget.lerp(new THREE.Vector3(cx * 0.6, 0, cz * 0.6 + 0.5), 1 - Math.pow(0.02, dt));
     const want = new THREE.Vector3(camTarget.x, 3 + fit * 0.85, camTarget.z + 3 + fit * 1.1);
     camPos.lerp(want, 1 - Math.pow(0.05, dt));
@@ -1303,6 +1573,7 @@ function frame(now) {
       const up = Math.min(1, c * 1.6), wave = Math.sin(time * 11 + u.phase) * 0.35 * up;
       u.armL.rotation.z = -(0.15 + up * 2.5) - wave; u.armR.rotation.z = (0.15 + up * 2.5) + wave;
       u.armL.rotation.x = u.armR.rotation.x = 0;
+      if (u.emoteT > 0) { u.emoteT -= dt; p.position.y = s.y0 + Math.abs(Math.sin(time * 8)) * 0.45; u.armL.rotation.z = -2.8 - Math.sin(time * 14) * 0.3; u.armR.rotation.z = 2.8 + Math.sin(time * 14) * 0.3; }
       if (u.throwT > 0) { // overhand toss toward the pit
         u.throwT -= dt; const k = 1 - Math.max(0, u.throwT) / 0.35;
         u.armR.rotation.z = 0.2; u.armR.rotation.x = -3.0 + k * 2.0;
@@ -1322,6 +1593,9 @@ function frame(now) {
     if (t >= 1) { scene.remove(c); flyingCoins.splice(i, 1); addBump(u.tx, u.tz); addLandedCoin(u.tx, u.tz); if (Math.random() < 0.35) sfx.clink(); }
   }
   if (terrDirty) rebuildTerrain();
+  tickSpecials(dt); tickPinata(dt, time);
+  for (const c of candies.values()) { c.rotation.y += dt * 3; c.position.y = 0.35 + Math.sin(time * 4 + c.userData.ph) * 0.08; }
+  for (let i = bubbles.length - 1; i >= 0; i--) { const B = bubbles[i]; B.b.userData.life -= dt; if (B.b.userData.life <= 0) { B.host.remove(B.b); if (B.host.userData.bubble === B.b) B.host.userData.bubble = null; bubbles.splice(i, 1); } }
 
   // particles
   for (let i = parts.length - 1; i >= 0; i--) {
